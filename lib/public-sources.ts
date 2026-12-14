@@ -1,16 +1,19 @@
 import { DigestItem,Weather } from "./digest";
-async function getJson(url:string){
+type Period={endTime:string;isDaytime:boolean;temperature:number;probabilityOfPrecipitation?:{value:number|null};windSpeed:string;windDirection:string;shortForecast:string};
+type Forecast={properties:{periods:Period[];generatedAt?:string;updateTime:string}};
+type Alerts={features:{properties:{expires?:string;headline?:string;event:string}}[]};
+async function getJson<T>(url:string):Promise<T>{
  if(new URL(url).hostname!=="api.weather.gov")throw new Error("Unexpected weather source.");
  const r=await fetch(url,{headers:{"User-Agent":"MyDailyDigest/1.0 (personal morning briefing)","Accept":"application/geo+json,application/json"},signal:AbortSignal.timeout(14000)});
- if(!r.ok)throw new Error("Weather service returned "+r.status);return r.json() as Promise<any>;
+ if(!r.ok)throw new Error("Weather service returned "+r.status);return r.json() as Promise<T>;
 }
 export async function fetchWeather():Promise<Weather>{
- const p=await getJson("https://api.weather.gov/points/28.6846,-80.8463");
- const [f,a]=await Promise.all([getJson(p.properties.forecast),getJson("https://api.weather.gov/alerts/active?point=28.6846,-80.8463")]);
- const now=Date.now(),periods=f.properties.periods.filter((v:any)=>Date.parse(v.endTime)>now);
+ const p=await getJson<{properties:{forecast:string}}>("https://api.weather.gov/points/28.6846,-80.8463");
+ const [f,a]=await Promise.all([getJson<Forecast>(p.properties.forecast),getJson<Alerts>("https://api.weather.gov/alerts/active?point=28.6846,-80.8463")]);
+ const now=Date.now(),periods=f.properties.periods.filter((v)=>Date.parse(v.endTime)>now);
  if(!periods.length||Date.parse(f.properties.generatedAt??f.properties.updateTime)<now-48*3600000)throw new Error("Outdated weather forecast.");
- const current=periods[0],day=periods.find((v:any)=>v.isDaytime),night=periods.find((v:any)=>!v.isDaytime);
- return {temperature:current.temperature,high:day?.temperature??null,low:night?.temperature??null,precipitation:current.probabilityOfPrecipitation?.value??null,wind:current.windSpeed+" "+current.windDirection,condition:current.shortForecast,alerts:a.features.filter((v:any)=>!v.properties.expires||Date.parse(v.properties.expires)>now).map((v:any)=>String(v.properties.headline||v.properties.event).slice(0,500)).slice(0,5),url:"https://forecast.weather.gov/zipcity.php?inputstring=Mims%2CFL",checkedAt:new Date().toISOString()};
+ const current=periods[0],day=periods.find((v)=>v.isDaytime),night=periods.find((v)=>!v.isDaytime);
+ return {temperature:current.temperature,high:day?.temperature??null,low:night?.temperature??null,precipitation:current.probabilityOfPrecipitation?.value??null,wind:current.windSpeed+" "+current.windDirection,condition:current.shortForecast,alerts:a.features.filter((v)=>!v.properties.expires||Date.parse(v.properties.expires)>now).map((v)=>String(v.properties.headline||v.properties.event).slice(0,500)).slice(0,5),url:"https://forecast.weather.gov/zipcity.php?inputstring=Mims%2CFL",checkedAt:new Date().toISOString()};
 }
 export const feeds=[{name:"Fedora Magazine",url:"https://fedoramagazine.org/feed/",category:"linux"},{name:"Ubuntu Blog",url:"https://ubuntu.com/blog/feed",category:"linux"},{name:"AWS News",url:"https://aws.amazon.com/blogs/aws/feed/",category:"cloud"}] as const;
 export function plain(s:string){return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,"").replace(/<[^>]*>/g," ").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&nbsp;/g," ").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();}
