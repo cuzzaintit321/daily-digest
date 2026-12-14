@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect,useState } from "react";
 import { ArrowDownToLine,ArrowRight,ArrowUpRight,Bookmark,Check,ChevronDown,Clock,Cloud,CloudSun,ExternalLink,History,Inbox,Leaf,Mail,Menu,RefreshCw,Search,Settings2,ShieldCheck,SlidersHorizontal,Sun,Sunrise,Wind,X,Droplets,CalendarDays,FileText,Code2,AlertTriangle } from "lucide-react";
 import { defaults,Digest,DigestItem,Settings,easternDate,markdown } from "@/lib/digest";
@@ -27,7 +28,7 @@ export default function Home(){
  const wordCount=digest?[digest.intro,...digest.items.map(i=>i.summary)].join(" ").split(/\s+/).length:0;
  const readMinutes=Math.max(1,Math.ceil(wordCount/200));
  async function load(){setError("");try{const b=await request("state");setState(b);setDraft(b.settings);}catch(e){setError((e as Error).message);}finally{setLoading(false);}}
- useEffect(()=>{load();},[]);
+ useEffect(()=>{let active=true;request("state").then(b=>{if(active){setState(b);setDraft(b.settings);}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Could not load digest.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
  useEffect(()=>{if(toast){const timer=setTimeout(()=>setToast(""),4300);return()=>clearTimeout(timer);}},[toast]);
  async function refresh(){setBusy(true);setError("");try{const b=await request("refresh",{});await load();setSelected(b.digest.id);setToast("Web sources refreshed. Gmail keeps its last checked time.");}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function bookmark(item:DigestItem){const saved=!savedIds.has(item.id);try{await request("bookmarks",{item,saved});setState(s=>({...s,saved:saved?[item,...s.saved]:s.saved.filter(i=>i.id!==item.id)}));setToast(saved?"Saved for later.":"Removed from saved items.");}catch(e){setToast((e as Error).message);}}
@@ -39,7 +40,7 @@ export default function Home(){
  return <div className="app-shell">
   {mobile&&<button className="nav-scrim" aria-label="Close navigation" onClick={()=>setMobile(false)}/>}
   <aside className={"sidebar "+(mobile?"open":"")}>
-   <a className="brand" href="/" aria-label="Daily Digest home"><div className="brand-symbol"><Sunrise size={27}/></div><span>daily<span className="brand-light">digest</span><small>A LITTLE CLARITY, EVERY DAY</small></span></a>
+   <Link className="brand" href="/" aria-label="Daily Digest home"><div className="brand-symbol"><Sunrise size={27}/></div><span>daily<span className="brand-light">digest</span><small>A LITTLE CLARITY, EVERY DAY</small></span></Link>
    <div className="workspace-label">YOUR MORNING SPACE</div>
    <nav>{nav.map(n=><button key={n.id} className={tab===n.id?"active":""} onClick={()=>switchTab(n.id)}><n.icon size={19}/><span>{n.label}</span>{n.id==="saved"&&state.saved.length>0&&<small>{state.saved.length}</small>}{n.id==="today"&&<i/>}</button>)}</nav>
    <div className="sidebar-note"><span className="tiny-sun"><Sun size={22}/></span><h4>A calmer start.</h4><p>Less scrolling.<br/>More of what matters.</p><a href="https://chatgpt.com/scheduled" target="_blank" rel="noreferrer">Open in ChatGPT<ArrowUpRight size={14}/></a></div>
