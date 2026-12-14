@@ -67,3 +67,7 @@ Stack: React, TypeScript, Vinext, Cloudflare Workers, Drizzle and D1. Source sta
 Original proprietary material is reserved to Jason Paul Edwards. Commercial use, redistribution, resale and white-label licensing require prior written authorization and agreed licensing fees, except where existing licenses, applicable law or GitHub terms permit otherwise. Third-party materials retain their respective licenses.
 
 For pricing and licensing inquiries, visit [jasonpauledwards.com](https://jasonpauledwards.com/). See [LICENSE](LICENSE) for applicable terms.
+
+## automated validation
+
+[CI workflow](https://github.com/cuzzaintit321/daily-digest/actions/workflows/validate.yml): TypeScript, lint, tests and build; live source availability and hosted storage require integration checks.
