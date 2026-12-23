@@ -2,7 +2,21 @@
 
 # My Daily Digest
 
+[![Automated checks](https://github.com/cuzzaintit321/daily-digest/actions/workflows/validate.yml/badge.svg)](https://github.com/cuzzaintit321/daily-digest/actions/workflows/validate.yml)
+
 A private morning briefing app built for Jason Edwards. It combines Gmail priorities, Mims weather, and Linux/cloud updates in a calm dashboard.
+
+## Engineering overview
+
+A personal information pipeline with a scheduled write interface, durable issue history, and source-aware presentation. The TypeScript/React interface and Cloudflare storage integration keep saved briefs and preferences separate from external source retrieval.
+
+**Source map**
+
+- [`app`](app) — Application routes and pages.
+- [`db`](db) — Data access.
+- [`worker`](worker) — Hosted runtime.
+- [`scripts`](scripts) — Build and validation.
+- [`AUTOMATION.md`](AUTOMATION.md) — Scheduled update setup.
 
 ## Features
 
