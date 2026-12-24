@@ -201,8 +201,10 @@ if [[ "${prepare_only}" == 1 ]]; then exit 0; fi
 # A later restricted session selects a private store before its frozen repair.
 configured_store=.sites-runtime/pnpm-store
 if [[ "${store_scope}" == workspace ]]; then
+  # shellcheck disable=SC2016
   configured_store='${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}'
 elif [[ "${runtime_root}" != "${SITES_PROJECT_ROOT}/.sites-runtime" ]]; then
+  # shellcheck disable=SC2016
   configured_store='${SITES_RUNTIME_ROOT:-.sites-runtime}/pnpm-store'
 fi
 "${pnpm_command[@]}" config set package-import-method auto --location project
