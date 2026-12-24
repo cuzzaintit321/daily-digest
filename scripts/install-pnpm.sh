@@ -168,6 +168,7 @@ NODE
     fi
     seed_stage="$(mktemp -d "${writable_store}.seed.XXXXXX")" || exit 70
     trap 'if [[ -n "${seed_stage:-}" ]]; then rm -rf -- "${seed_stage}"; fi; report_store || true' EXIT
+    # shellcheck disable=SC2016
     timeout --signal=TERM --kill-after="${SITES_INSTALL_KILL_AFTER:-15s}" \
       "${SITES_PNPM_STORE_PREPARE_TIMEOUT:-60s}" bash -c \
       'cp -a --no-preserve=ownership "$1/." "$2/" && chmod -R u+rwX "$2"' _ "${seed}" "${seed_stage}" || exit 70
