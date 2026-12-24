@@ -59,7 +59,9 @@ function ChartContainer({
   }
 }) {
   const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
+  const rawId = id ?? uniqueId.replace(/:/g, "")
+  const safeId = rawId.replace(/[^A-Za-z0-9_-]/g, "") || "default"
+  const chartId = `chart-${safeId}`
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -83,38 +85,74 @@ function ChartContainer({
   )
 }
 
-const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme ?? config.color
-  )
+function sanitizeCssIdentifier(value: string): string | null {
+  const cleaned = value.replace(/[^A-Za-z0-9_-]/g, "")
+  return cleaned.length > 0 ? cleaned : null
+}
 
-  if (!colorConfig.length) {
+function sanitizeCssColor(value: string): string | null {
+  const trimmed = value.trim()
+  if (
+    /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed) ||
+    /^var\(--[A-Za-z0-9_-]+\)$/.test(trimmed) ||
+    /^[a-zA-Z]{2,32}$/.test(trimmed) ||
+    /^(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab|color)\([0-9a-zA-Z.,%\s/+-]+\)$/.test(
+      trimmed
+    )
+  ) {
+    return trimmed
+  }
+  return null
+}
+
+const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  const styleRef = React.useRef<HTMLStyleElement | null>(null)
+  const safeId = sanitizeCssIdentifier(id)
+
+  const cssText = React.useMemo(() => {
+    const colorConfig = Object.entries(config).filter(
+      ([, itemConfig]) => itemConfig.theme ?? itemConfig.color
+    )
+    if (!safeId || !colorConfig.length) {
+      return ""
+    }
+    return Object.entries(THEMES)
+      .map(([theme, media]) => {
+        const declarations = colorConfig
+          .map(([key, itemConfig]) => {
+            const safeKey = sanitizeCssIdentifier(key)
+            const rawColor =
+              itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
+              itemConfig.color
+            const safeColor = rawColor ? sanitizeCssColor(rawColor) : null
+            return safeKey && safeColor
+              ? `  --color-${safeKey}: ${safeColor};`
+              : null
+          })
+          .filter(Boolean)
+          .join("\n")
+
+        if (!declarations) {
+          return ""
+        }
+        const rule = `[data-chart="${safeId}"] {\n${declarations}\n}`
+        return media ? `@media ${media} {\n${rule}\n}` : rule
+      })
+      .filter(Boolean)
+      .join("\n")
+  }, [safeId, config])
+
+  React.useEffect(() => {
+    if (styleRef.current) {
+      styleRef.current.textContent = cssText
+    }
+  }, [cssText])
+
+  if (!cssText) {
     return null
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(([theme, media]) => {
-            const rule = `
-[data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .join("\n")}
-}
-`
-            return media ? `@media ${media} {\n${rule}}\n` : rule
-          })
-          .join("\n"),
-      }}
-    />
-  )
+  return <style ref={styleRef} />
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { hasControlChars, stripControlChars } from "@/lib/url";
 
 export type ChatGPTUser = {
   userId: string;
@@ -18,17 +19,23 @@ const SIGN_IN_PATH = "/signin-with-chatgpt";
 const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 
+function sanitizeHeaderValue(value: string | null): string | null {
+  if (!value) return null;
+  const cleaned = stripControlChars(value).trim();
+  return cleaned || null;
+}
+
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  const userId = requestHeaders.get(USER_ID_HEADER);
-  const email = requestHeaders.get(USER_EMAIL_HEADER);
+  const userId = sanitizeHeaderValue(requestHeaders.get(USER_ID_HEADER));
+  const email = sanitizeHeaderValue(requestHeaders.get(USER_EMAIL_HEADER));
   if (!userId || !email) return null;
 
   const encodedFullName = requestHeaders.get(USER_FULL_NAME_HEADER);
   const fullName =
     encodedFullName &&
     requestHeaders.get(USER_FULL_NAME_ENCODING_HEADER) === PERCENT_ENCODED_UTF8
-      ? safeDecodeURIComponent(encodedFullName)
+      ? sanitizeHeaderValue(safeDecodeURIComponent(encodedFullName))
       : null;
 
   return {
@@ -58,8 +65,16 @@ export function chatGPTSignOutPath(returnTo = "/"): string {
   return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
 }
 
-function safeRelativeReturnPath(value: string): string {
-  if (!value.startsWith("/") || value.startsWith("//")) return "/";
+export function safeRelativeReturnPath(value: string): string {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.startsWith("/\\") ||
+    hasControlChars(value)
+  ) {
+    return "/";
+  }
 
   let url: URL;
   try {
@@ -74,10 +89,11 @@ function safeRelativeReturnPath(value: string): string {
 }
 
 function isReservedAuthPath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
   return (
-    pathname === SIGN_IN_PATH ||
-    pathname === SIGN_OUT_PATH ||
-    pathname === CALLBACK_PATH
+    normalized === SIGN_IN_PATH ||
+    normalized === SIGN_OUT_PATH ||
+    normalized === CALLBACK_PATH
   );
 }
 
